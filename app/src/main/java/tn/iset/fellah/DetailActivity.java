@@ -46,8 +46,10 @@ public class DetailActivity extends AppCompatActivity {
         progress = findViewById(R.id.progress);
         btnRetry = findViewById(R.id.btnRetry);
 
+        SessionManager sessionManager = new SessionManager(this);
+        long userId = sessionManager.getUserId();
         long id = getIntent().getLongExtra("parcel_id", -1);
-        parcel = new DbHelper(this).getById(id);
+        parcel = new DbHelper(this).getById(id, userId);
         if (parcel == null) {
             finish();
             return;

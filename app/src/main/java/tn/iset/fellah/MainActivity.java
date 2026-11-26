@@ -20,6 +20,7 @@ import java.util.Locale;
 public class MainActivity extends AppCompatActivity {
 
     private DbHelper db;
+    private SessionManager sessionManager;
     private ListView listView;
     private TextView tvEmpty;
     private final List<Parcel> parcels = new ArrayList<>();
@@ -28,12 +29,39 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        sessionManager = new SessionManager(this);
+        if (!sessionManager.isLoggedIn()) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
+
         setContentView(R.layout.activity_main);
 
         db = new DbHelper(this);
         listView = findViewById(R.id.listParcels);
         tvEmpty = findViewById(R.id.tvEmpty);
+        TextView tvUserWelcome = findViewById(R.id.tvUserWelcome);
+        Button btnLogout = findViewById(R.id.btnLogout);
         Button btnAdd = findViewById(R.id.btnAdd);
+
+        tvUserWelcome.setText("Bonjour, " + sessionManager.getUserName());
+
+        btnLogout.setOnClickListener(v -> {
+            new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Déconnexion")
+                    .setMessage("Voulez-vous vraiment vous déconnecter ?")
+                    .setPositiveButton("Déconnexion", (dialog, which) -> {
+                        sessionManager.logout();
+                        Intent intent = new Intent(MainActivity.this, LoginActivity.class);
+                        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                        startActivity(intent);
+                        finish();
+                    })
+                    .setNegativeButton("Annuler", null)
+                    .show();
+        });
 
         adapter = new ParcelAdapter();
         listView.setAdapter(adapter);
@@ -53,7 +81,7 @@ public class MainActivity extends AppCompatActivity {
                     .setTitle("Supprimer")
                     .setMessage("Supprimer la parcelle « " + p.name + " » ?")
                     .setPositiveButton("Supprimer", (d, w) -> {
-                        db.delete(p.id);
+                        db.delete(p.id, sessionManager.getUserId());
                         loadData();
                     })
                     .setNegativeButton("Annuler", null)
@@ -65,12 +93,14 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        loadData();
+        if (sessionManager != null && sessionManager.isLoggedIn()) {
+            loadData();
+        }
     }
 
     private void loadData() {
         parcels.clear();
-        parcels.addAll(db.getAll());
+        parcels.addAll(db.getAllForUser(sessionManager.getUserId()));
         adapter.notifyDataSetChanged();
         tvEmpty.setVisibility(parcels.isEmpty() ? View.VISIBLE : View.GONE);
     }

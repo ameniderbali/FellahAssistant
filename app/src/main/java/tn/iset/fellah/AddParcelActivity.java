@@ -17,6 +17,12 @@ public class AddParcelActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_add);
 
+        final SessionManager sessionManager = new SessionManager(this);
+        if (!sessionManager.isLoggedIn()) {
+            finish();
+            return;
+        }
+
         final EditText etName = findViewById(R.id.etName);
         final EditText etArea = findViewById(R.id.etArea);
         final Spinner spCrop = findViewById(R.id.spCrop);
@@ -48,9 +54,10 @@ public class AddParcelActivity extends AppCompatActivity {
                 return;
             }
 
-            Parcel p = new Parcel(0, name, spCrop.getSelectedItemPosition(),
+            long userId = sessionManager.getUserId();
+            Parcel p = new Parcel(0, userId, name, spCrop.getSelectedItemPosition(),
                     spCity.getSelectedItemPosition(), area);
-            new DbHelper(this).insert(p);
+            new DbHelper(this).insert(p, userId);
             Toast.makeText(this, "Parcelle enregistrée", Toast.LENGTH_SHORT).show();
             finish();
         });
