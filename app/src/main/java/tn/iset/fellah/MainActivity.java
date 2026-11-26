@@ -1,0 +1,108 @@
+package tn.iset.fellah;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
+import android.widget.Button;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+public class MainActivity extends AppCompatActivity {
+
+    private DbHelper db;
+    private ListView listView;
+    private TextView tvEmpty;
+    private final List<Parcel> parcels = new ArrayList<>();
+    private ParcelAdapter adapter;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        db = new DbHelper(this);
+        listView = findViewById(R.id.listParcels);
+        tvEmpty = findViewById(R.id.tvEmpty);
+        Button btnAdd = findViewById(R.id.btnAdd);
+
+        adapter = new ParcelAdapter();
+        listView.setAdapter(adapter);
+
+        btnAdd.setOnClickListener(v ->
+                startActivity(new Intent(MainActivity.this, AddParcelActivity.class)));
+
+        listView.setOnItemClickListener((parent, view, position, id) -> {
+            Intent i = new Intent(MainActivity.this, DetailActivity.class);
+            i.putExtra("parcel_id", parcels.get(position).id);
+            startActivity(i);
+        });
+
+        listView.setOnItemLongClickListener((parent, view, position, id) -> {
+            final Parcel p = parcels.get(position);
+            new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Supprimer")
+                    .setMessage("Supprimer la parcelle « " + p.name + " » ?")
+                    .setPositiveButton("Supprimer", (d, w) -> {
+                        db.delete(p.id);
+                        loadData();
+                    })
+                    .setNegativeButton("Annuler", null)
+                    .show();
+            return true;
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        loadData();
+    }
+
+    private void loadData() {
+        parcels.clear();
+        parcels.addAll(db.getAll());
+        adapter.notifyDataSetChanged();
+        tvEmpty.setVisibility(parcels.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private class ParcelAdapter extends BaseAdapter {
+        @Override
+        public int getCount() {
+            return parcels.size();
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return parcels.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return parcels.get(position).id;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            if (convertView == null) {
+                convertView = LayoutInflater.from(MainActivity.this)
+                        .inflate(R.layout.item_parcel, parent, false);
+            }
+            Parcel p = parcels.get(position);
+            ((TextView) convertView.findViewById(R.id.tvName)).setText(p.name);
+            ((TextView) convertView.findViewById(R.id.tvInfo)).setText(
+                    Tunisia.CROPS[p.crop] + " • " + Tunisia.CITIES[p.city] + " • "
+                            + String.format(Locale.US, "%.2f ha", p.area));
+            return convertView;
+        }
+    }
+}
